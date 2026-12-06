@@ -26,3 +26,5 @@ pnpm-debug.log*
 # Build artifacts
 .vercel/
 .sanity/
+.vercel
+.env*
