@@ -1,5 +1,7 @@
 // Chatbot script — ported from mockup.html
 
+import { showSection } from './nav';
+
 interface FlowStep {
   key: string;
   ask: string;
@@ -146,48 +148,56 @@ function finishChat(): void {
   const inputRow = document.getElementById('chatInputRow');
   if (inputRow) inputRow.style.display = 'none';
 
-  // Populate and submit the real BookingSection form in the background.
+  // Fill in the real BookingSection form. The visitor sends it themselves, because
+  // Web3Forms rejects submissions without a solved hCaptcha.
   // ⚠️ Depends on form IDs 'form-booking' and 'form-contact' defined in BookingSection.astro.
-  const formId = chatMode === 'booking' ? 'form-booking' : 'form-contact';
+  const mode = chatMode;
+  const formId = mode === 'booking' ? 'form-booking' : 'form-contact';
   const form = document.getElementById(formId) as HTMLFormElement | null;
   if (!form) {
-    console.error(`[Chatbot] form #${formId} not found — submission not sent`);
+    console.error(`[Chatbot] form #${formId} not found — form not filled in`);
     addMsg('Sorry, something went wrong. Please use the booking form directly.', 'bot');
     return;
   }
-  if (form) {
-    const keyMap: Record<string, string> = chatMode === 'booking' ? {
-      firstName: 'first_name', lastName: 'last_name', email: 'email',
-      company: 'company', address: 'address', eventName: 'event_name',
-      eventDate: 'event_date', pastArtists: 'past_events', lineup: 'lineup',
-      setTime: 'set_time', offer: 'offer', eventLink: 'event_link',
-      venueName: 'venue_name', venueCapacity: 'venue_capacity', city: 'city',
-      country: 'country', venueAddress: 'venue_address', website: 'venue_website',
-      airports: 'airports', comments: 'comments',
-    } : {
-      firstName: 'first_name', lastName: 'last_name', email: 'email',
-      subject: 'subject_line', message: 'message',
-    };
-    Object.entries(chatData).forEach(([key, value]) => {
-      const fieldName = keyMap[key];
-      if (fieldName) {
-        const input = form.querySelector(`[name="${fieldName}"]`) as HTMLInputElement | null;
-        if (input) input.value = value;
-      }
-    });
-    fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      body: new FormData(form),
-    }).catch(() => {});
-  }
+
+  const keyMap: Record<string, string> = mode === 'booking' ? {
+    firstName: 'first_name', lastName: 'last_name', email: 'email',
+    company: 'company', address: 'address', eventName: 'event_name',
+    eventDate: 'event_date', pastArtists: 'past_events', lineup: 'lineup',
+    setTime: 'set_time', offer: 'offer', eventLink: 'event_link',
+    venueName: 'venue_name', venueCapacity: 'venue_capacity', city: 'city',
+    country: 'country', venueAddress: 'venue_address', website: 'venue_website',
+    airports: 'airports', comments: 'comments',
+  } : {
+    firstName: 'first_name', lastName: 'last_name', email: 'email',
+    subject: 'subject_line', message: 'message',
+  };
+  Object.entries(chatData).forEach(([key, value]) => {
+    const fieldName = keyMap[key];
+    if (fieldName) {
+      const input = form.querySelector(`[name="${fieldName}"]`) as HTMLInputElement | null;
+      if (input) input.value = value;
+    }
+  });
+
+  const goToForm = () => {
+    const section = document.getElementById('booking');
+    if (section && getComputedStyle(section).display === 'none') showSection('booking');
+    const tab = mode === 'booking' ? 'booking-request' : 'general-contact';
+    (document.querySelector(`.booking-tab[data-tab="${tab}"]`) as HTMLElement | null)?.click();
+    if (chatOpen) toggleChat();
+    const target = form.querySelector('.h-captcha') ?? form;
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
 
   setTimeout(() => {
     addMsg(
-      'Perfect! Your request has been submitted. The team will get back to you within 48h. Thank you!',
+      "Thanks! I've filled in the form with your details. One last step: tick the captcha, accept the privacy policy and press Send.",
       'bot'
     );
     setTimeout(() => {
       addOptions([
+        { label: '→ Go to the form', action: goToForm },
         {
           label: '↩ Start over',
           action: () => {
